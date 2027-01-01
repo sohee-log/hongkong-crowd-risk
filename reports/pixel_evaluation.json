@@ -1,0 +1,14 @@
+{
+  "status": "held_out_pixel_detector_evaluation",
+  "test_frames": [
+    801,
+    1200
+  ],
+  "count_mae": 2.8475,
+  "head_precision_20px": 0.3694770229401785,
+  "head_recall_20px": 0.384715821812596,
+  "matched_heads": 5009,
+  "predicted_heads": 13557,
+  "truth_heads": 13020,
+  "metric_ground_positions_valid": false
+}

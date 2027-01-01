@@ -1,0 +1,116 @@
+{
+  "per_zone": {
+    "A_INLET": {
+      "windows": 78,
+      "grade_counts": {
+        "0": 66,
+        "1": 10,
+        "2": 2
+      },
+      "mean_density_m2": 1.2147435897435896,
+      "mean_count": 14.576923076923077,
+      "motion_available": 78,
+      "nearest_lt_0_1_m_share": 0.3974358974358974,
+      "nearest_available": 78,
+      "opposing_signal_share": 0.10256410256410256,
+      "reference_nonmissing": {
+        "mean_speed_mps": 39,
+        "speed_std_mps": 39,
+        "nearest_distance_p10_m": 39,
+        "direction_up_share": 39
+      }
+    },
+    "B_NARROW": {
+      "windows": 78,
+      "grade_counts": {
+        "0": 52,
+        "1": 13,
+        "2": 11,
+        "3": 2
+      },
+      "mean_density_m2": 1.810897435897436,
+      "mean_count": 11.58974358974359,
+      "motion_available": 78,
+      "nearest_lt_0_1_m_share": 0.717948717948718,
+      "nearest_available": 78,
+      "opposing_signal_share": 0.0,
+      "reference_nonmissing": {
+        "mean_speed_mps": 39,
+        "speed_std_mps": 39,
+        "nearest_distance_p10_m": 39,
+        "direction_up_share": 39
+      }
+    },
+    "C_OUTLET": {
+      "windows": 78,
+      "grade_counts": {
+        "0": 34,
+        "None": 27,
+        "2": 7,
+        "1": 10
+      },
+      "mean_density_m2": 0.41025641025641024,
+      "mean_count": 4.102564102564102,
+      "motion_available": 71,
+      "nearest_lt_0_1_m_share": 0.47619047619047616,
+      "nearest_available": 63,
+      "opposing_signal_share": 0.0,
+      "reference_nonmissing": {
+        "mean_speed_mps": 34,
+        "speed_std_mps": 30,
+        "nearest_distance_p10_m": 28,
+        "direction_up_share": 31
+      }
+    }
+  },
+  "image_pairs": {
+    "foot_distance_lt_10_px": 870,
+    "iou_ge_0_5": 0,
+    "iou_ge_0_7": 0,
+    "foot_lt_10_px_and_iou_ge_0_5": 0
+  },
+  "total_windows": 234,
+  "foot_v_quantiles_px": {
+    "0.05": 112.68115234375,
+    "0.1": 130.77490234375,
+    "0.25": 162.7740478515625,
+    "0.5": 276.26580810546875,
+    "0.75": 408.66412353515625,
+    "0.9": 472.19580078125,
+    "0.95": 477.68096923828125
+  },
+  "occupancy_by_perspective_strength": {
+    "0": {
+      "B": 4229,
+      "A": 5009,
+      "C": 2848
+    },
+    "0.25": {
+      "B": 4786,
+      "A": 5704,
+      "C": 1596
+    },
+    "0.5": {
+      "B": 5167,
+      "A": 6098,
+      "C": 821
+    },
+    "1": {
+      "A": 7208,
+      "B": 4440,
+      "C": 438
+    },
+    "1.5": {
+      "A": 7903,
+      "B": 3933,
+      "C": 250
+    }
+  },
+  "grade_counts": {
+    "0": 152,
+    "1": 33,
+    "None": 27,
+    "2": 20,
+    "3": 2
+  }
+}

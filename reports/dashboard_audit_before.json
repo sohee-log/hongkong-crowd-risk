@@ -1,0 +1,94 @@
+{
+  "per_zone": {
+    "A_INLET": {
+      "windows": 78,
+      "grade_counts": {
+        "0": 47,
+        "1": 8,
+        "2": 23
+      },
+      "mean_density_m2": 1.6527777777777777,
+      "mean_count": 19.833333333333332,
+      "motion_available": 78,
+      "nearest_lt_0_1_m_share": 0.8846153846153846,
+      "nearest_available": 78,
+      "opposing_signal_share": 0.8974358974358975
+    },
+    "B_NARROW": {
+      "windows": 78,
+      "grade_counts": {
+        "0": 51,
+        "1": 6,
+        "2": 20,
+        "None": 1
+      },
+      "mean_density_m2": 1.5284455128205128,
+      "mean_count": 9.782051282051283,
+      "motion_available": 78,
+      "nearest_lt_0_1_m_share": 0.7402597402597403,
+      "nearest_available": 77,
+      "opposing_signal_share": 0.8589743589743589
+    },
+    "C_OUTLET": {
+      "windows": 78,
+      "grade_counts": {
+        "None": 78
+      },
+      "mean_density_m2": 0.06538461538461539,
+      "mean_count": 0.6538461538461539,
+      "motion_available": 13,
+      "nearest_lt_0_1_m_share": 0.4,
+      "nearest_available": 10,
+      "opposing_signal_share": 0.0
+    }
+  },
+  "image_pairs": {
+    "foot_distance_lt_10_px": 870,
+    "iou_ge_0_5": 0,
+    "iou_ge_0_7": 0,
+    "foot_lt_10_px_and_iou_ge_0_5": 0
+  },
+  "total_windows": 234,
+  "foot_v_quantiles_px": {
+    "0.05": 112.68115234375,
+    "0.1": 130.77490234375,
+    "0.25": 162.7740478515625,
+    "0.5": 276.26580810546875,
+    "0.75": 408.66412353515625,
+    "0.9": 472.19580078125,
+    "0.95": 477.68096923828125
+  },
+  "occupancy_by_perspective_strength": {
+    "0": {
+      "B": 4229,
+      "A": 5009,
+      "C": 2848
+    },
+    "0.25": {
+      "B": 4786,
+      "A": 5704,
+      "C": 1596
+    },
+    "0.5": {
+      "B": 5167,
+      "A": 6098,
+      "C": 821
+    },
+    "1": {
+      "A": 7208,
+      "B": 4440,
+      "C": 438
+    },
+    "1.5": {
+      "A": 7903,
+      "B": 3933,
+      "C": 250
+    }
+  },
+  "grade_counts": {
+    "0": 98,
+    "None": 79,
+    "1": 14,
+    "2": 43
+  }
+}

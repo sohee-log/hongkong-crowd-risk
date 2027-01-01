@@ -1,0 +1,27 @@
+{
+  "model": "fasterrcnn_mobilenet_v3_large_320_fpn_coco",
+  "frames": 400,
+  "confidence": 0.1,
+  "count_mae": 4.555,
+  "head_precision_20px": 0.5098461029290088,
+  "head_recall_20px": 0.4732718894009217,
+  "feature_windows": 234,
+  "feature_quality": {
+    "partial": 234
+  },
+  "research_grade_counts": {
+    "0": 152,
+    "1": 33,
+    "null": 27,
+    "2": 20,
+    "3": 2
+  },
+  "reference_end_s": 202.5,
+  "reference_windows_by_zone": {
+    "A_INLET": 39,
+    "B_NARROW": 39,
+    "C_OUTLET": 39
+  },
+  "rule_version": "interaction_rules_v2_zone_reference",
+  "operational_valid": false
+}

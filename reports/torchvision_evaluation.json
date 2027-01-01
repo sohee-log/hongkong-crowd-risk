@@ -1,0 +1,14 @@
+{
+  "status": "held_out_mall_detection_evaluation",
+  "test_frames": [
+    801,
+    1200
+  ],
+  "count_mae": 4.555,
+  "head_precision_20px": 0.5098461029290088,
+  "head_recall_20px": 0.4732718894009217,
+  "matched_heads": 6162,
+  "predicted_heads": 12086,
+  "truth_heads": 13020,
+  "metric_ground_positions_valid": false
+}

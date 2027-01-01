@@ -1,0 +1,18 @@
+{
+  "status": "mall_grayscale_pixel_baseline",
+  "train_frames": [
+    101,
+    500
+  ],
+  "validation_frames": [
+    501,
+    600
+  ],
+  "image_feature_count_validation_mae": 1.8329623440686396,
+  "count_ridge_alpha": 100,
+  "candidate_training_examples": 35018,
+  "candidate_positive_examples": 7944,
+  "pixels_used_at_inference": true,
+  "ground_truth_used_at_inference": false,
+  "needs_camera_specific_retraining": true
+}
