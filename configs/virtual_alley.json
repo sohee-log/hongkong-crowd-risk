@@ -1,0 +1,51 @@
+{
+  "site_id": "VIRTUAL_ALLEY_01",
+  "demo_only": true,
+  "geometry_source": "synthetic_topdown_geometry",
+  "coordinate_system": {
+    "unit": "m",
+    "x": "골목 폭 방향, 중심선이 0",
+    "y": "입구에서 출구 방향, 경사면을 따라 측정",
+    "z": "높이, z = y * sin(8 degrees)"
+  },
+  "camera_mapping": {
+    "type": "synthetic_orthographic_topdown",
+    "image_size_px": [400, 1200],
+    "origin_px": [200, 1200],
+    "pixels_per_m": 100,
+    "formula": "x_m=(u_px-200)/100; y_m=(1200-v_px)/100",
+    "usable_for_real_camera": false
+  },
+  "zones": [
+    {
+      "zone_id": "A_INLET",
+      "polygon_xy_m": [[-1.5, 0.0], [1.5, 0.0], [1.5, 4.0], [-1.5, 4.0]],
+      "surface_length_m": 4.0,
+      "effective_width_m": 3.0,
+      "slope_deg": 8.0,
+      "usable_area_m2": 12.0,
+      "next_zone": "B_NARROW"
+    },
+    {
+      "zone_id": "B_NARROW",
+      "polygon_xy_m": [[-0.8, 4.0], [0.8, 4.0], [0.8, 8.0], [-0.8, 8.0]],
+      "surface_length_m": 4.0,
+      "effective_width_m": 1.6,
+      "slope_deg": 8.0,
+      "usable_area_m2": 6.4,
+      "next_zone": "C_OUTLET"
+    },
+    {
+      "zone_id": "C_OUTLET",
+      "polygon_xy_m": [[-1.25, 8.0], [1.25, 8.0], [1.25, 12.0], [-1.25, 12.0]],
+      "surface_length_m": 4.0,
+      "effective_width_m": 2.5,
+      "slope_deg": 8.0,
+      "usable_area_m2": 10.0,
+      "next_zone": null
+    }
+  ],
+  "risk_thresholds": null,
+  "risk_model_trained": false,
+  "operational_valid": false
+}

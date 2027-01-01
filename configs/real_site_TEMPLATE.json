@@ -1,0 +1,27 @@
+{
+  "site_id": "REPLACE_WITH_HK_SITE_ID",
+  "demo_only": false,
+  "geometry_verified": false,
+  "geometry_source": "REPLACE_WITH_MEASURED_SURVEY_AND_MULTIVIEW_RECONSTRUCTION",
+  "camera_mapping": {
+    "type": "homography",
+    "image_size_px": [1920, 1080],
+    "pixel_to_ground_h": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    "calibration_verified": false,
+    "calibration_evidence": "REPLACE_WITH_REPORT_PATH"
+  },
+  "zones": [
+    {
+      "zone_id": "REPLACE_ZONE_A",
+      "polygon_xy_m": [[0, 0], [1, 0], [1, 1], [0, 1]],
+      "surface_length_m": 1,
+      "effective_width_m": 1,
+      "slope_deg": 0,
+      "usable_area_m2": 1,
+      "next_zone": null
+    }
+  ],
+  "risk_thresholds": null,
+  "risk_model_trained": false,
+  "operational_valid": false
+}

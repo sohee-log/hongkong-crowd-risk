@@ -1,0 +1,109 @@
+{
+  "site_id": "MALL_IN_VIRTUAL_ALLEY",
+  "demo_only": true,
+  "geometry_source": "synthetic_alley_geometry_plus_mall_image_position_proxies",
+  "coordinate_system": {
+    "unit": "m",
+    "x": "골목 폭 방향, 중심선이 0",
+    "y": "입구에서 출구 방향, 경사면을 따라 측정",
+    "z": "높이, z = y * sin(8 degrees)"
+  },
+  "camera_mapping": {
+    "type": "synthetic_perspective_mall_to_alley",
+    "image_size_px": [
+      640,
+      480
+    ],
+    "mapped_width_m": 1.6,
+    "mapped_length_m": 12.0,
+    "position_source": "Detector box bottom center in inference; official head points only in GT-assisted demo; neither is calibrated ground position",
+    "usable_for_real_camera": false,
+    "formula": "q=1-v/480; y=12*q/(1+0.25*(1-q)); x=(u/640-0.5)*zone_width(y), y is along-slope surface distance",
+    "perspective_strength": 0.25,
+    "lateral_scale_by_zone": true,
+    "assumption": "Uncalibrated demonstration mapping. Strength 0.25 retains mild perspective while covering all three virtual zones; zone width scales x. Not measured Mall camera geometry."
+  },
+  "zones": [
+    {
+      "zone_id": "A_INLET",
+      "polygon_xy_m": [
+        [
+          -1.5,
+          0.0
+        ],
+        [
+          1.5,
+          0.0
+        ],
+        [
+          1.5,
+          4.0
+        ],
+        [
+          -1.5,
+          4.0
+        ]
+      ],
+      "surface_length_m": 4.0,
+      "effective_width_m": 3.0,
+      "slope_deg": 8.0,
+      "usable_area_m2": 12.0,
+      "next_zone": "B_NARROW"
+    },
+    {
+      "zone_id": "B_NARROW",
+      "polygon_xy_m": [
+        [
+          -0.8,
+          4.0
+        ],
+        [
+          0.8,
+          4.0
+        ],
+        [
+          0.8,
+          8.0
+        ],
+        [
+          -0.8,
+          8.0
+        ]
+      ],
+      "surface_length_m": 4.0,
+      "effective_width_m": 1.6,
+      "slope_deg": 8.0,
+      "usable_area_m2": 6.4,
+      "next_zone": "C_OUTLET"
+    },
+    {
+      "zone_id": "C_OUTLET",
+      "polygon_xy_m": [
+        [
+          -1.25,
+          8.0
+        ],
+        [
+          1.25,
+          8.0
+        ],
+        [
+          1.25,
+          12.0
+        ],
+        [
+          -1.25,
+          12.0
+        ]
+      ],
+      "surface_length_m": 4.0,
+      "effective_width_m": 2.5,
+      "slope_deg": 8.0,
+      "usable_area_m2": 10.0,
+      "next_zone": null
+    }
+  ],
+  "risk_thresholds": null,
+  "risk_model_trained": false,
+  "operational_valid": false
+}
