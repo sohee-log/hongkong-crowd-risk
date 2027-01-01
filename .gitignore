@@ -1,0 +1,16 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+outputs/
+data/private/
+models/
+dashboard/mall_replay.html
+dashboard/assets/frames/
+*.mp4
+*.avi
+*.mov
+

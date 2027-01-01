@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hongkong-crowd-risk"
+version = "0.1.0"
+description = "Geometry-aware crowd feature extraction and research risk grading"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+ml = ["numpy>=2.0", "scikit-learn>=1.5", "xgboost>=2.1"]
+video = ["opencv-python-headless>=4.10", "ultralytics>=8.3"]
+csrnet = ["numpy>=2.0", "pillow>=11", "torch>=2.5", "opencv-python-headless>=4.10"]
+mall = ["numpy>=2.0", "scipy>=1.13"]
+torchvision_detector = ["numpy>=2.0", "scipy>=1.13", "pillow>=11", "torch>=2.14", "torchvision>=0.29"]
+
+[project.scripts]
+crowd-risk = "crowd_risk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
