@@ -1,69 +1,227 @@
-# 군중 위험 신호 모델 아키텍처 — 프로토타입
+# Crowd Signal Model Architecture
 
-**핵심:** 연속 사진에서 사람 위치를 예측하고 → 가상 골목의 경사면 좌표로 옮겨 → 9개 군중 피처를 계산하고 → Label 없이 만든 초기 기준 분포와 **피처 간 조건**으로 구역별 `research_grade 0~3`을 낸다. 이 등급은 실제 안전 위험 확률이 아니다.
+**Current system:** ordered Mall photos → pretrained person detector → frame-to-frame tracks → virtual ground coordinates → nine crowd features → zone-specific unlabeled reference → explicit interaction rules → `research_grade` 0–3 or `null`.
 
-```text
-가상 골목 A·B·C + 가상 카메라 매핑
-Mall JPEG 연속 Frame → Person Detector → 사람 위치 → Frame 간 Tracking
-사람 위치 → 원근 가정 + 경사면 좌표 (x, y) → 구역별 9개 피처
-피처의 Label 없는 기준 분포 + 병목·경사·흐름의 복합 조건 → research_grade 0~3
+> The output is a **relative research signal**, not a probability of injury, an incident prediction, or a field safety threshold. The Mall camera geometry, slope, and 1-second frame interval are prototype assumptions.
+
+## System diagram
+
+```mermaid
+flowchart TB
+  F["Ordered Mall photos<br/>Frames 801–1200; assumed 1 s apart"] --> D["Step 1 · Person detection<br/>TorchVision COCO Faster R-CNN"]
+  D --> B["Person boxes + confidence"]
+  B --> T["Frame-to-frame matching<br/>Track IDs and quality"]
+  G["Virtual alley A → B → C<br/>width, slope, area"] --> M["Virtual camera-to-ground map<br/>(u,v) → (x,y,zone)"]
+  T --> M
+  M --> X["Step 2 · 10 s windows, 5 s stride<br/>nine features + quality"]
+  X --> R["Zone-specific unlabeled reference<br/>p20 / p80 / p95"]
+  X --> S["Step 3 · Interaction rules"]
+  R --> S
+  G --> S
+  S --> O["Relative grade 0–3 or null<br/>signals + rule checks + quality"]
+  O --> U["Saved-result dashboard"]
+  B --> E["Count / head-position evaluation"]
+  GT["Mall count and head labels"] --> E
 ```
 
-## 1. 지형·좌표계
+Ground-truth labels enter **evaluation only**. They do not supply person positions during the current inference run, fit the reference, or train the current grading rules.
 
-| 구역 | 경사면 길이 | 폭 | 면적 | 경사 | 관계 |
-|---|---:|---:|---:|---:|---|
-| A 입구 | 4 m | 3.0 m | 12.0 ㎡ | 8° | B로 유입 |
-| B 병목 | 4 m | 1.6 m | 6.4 ㎡ | 8° | A보다 좁음 |
-| C 출구 | 4 m | 2.5 m | 10.0 ㎡ | 8° | B보다 넓음 |
+## Step 1 — Detector, tracking, and virtual geometry
 
-- `x`: 골목 폭 방향. `y`: 입구→출구 **경사면을 따라 잰 거리** 0~12 m. 높이는 `z=y·sin(8°)`로 정의한다.
-- Mall 사진의 사람 위치 `(u,v)`는 [가상 카메라 설정](../configs/mall_virtual_alley.json)으로 `(x,y)`에 옮긴다. 사진 위쪽으로 갈수록 같은 픽셀 차이가 더 큰 경사면 거리로 바뀌는 **가상 원근 보정**을 넣었다.
-- 현재 원근 강도 `0.25`, 사진 간격 `1초`, 경사 `8°`는 **프로토타입 가정**이다. 기존 `1.5`는 C에 검출 인원이 거의 배정되지 않아 낮췄다. `x`는 해당 구역 폭으로 스케일한다. Mall 카메라의 실제 Calibration이나 Mall의 실제 지형을 복원한 값이 아니다. 계산된 속도·밀도·거리는 이 가상 좌표계의 수치다.
-- 홍콩 적용 시 가상 설정을 **다방향 촬영·실측 지형, 지면 기준점, 실제 카메라 Calibration**으로 교체한다. 영상 속 발 위치를 지면 좌표로 매핑한다.
+**Person detector.** `torchvision_adapter.py` loads the locally stored COCO-pretrained Faster R-CNN MobileNetV3 320 FPN checkpoint. It keeps class-1 person boxes above the selected confidence threshold (0.1 in the saved Mall run). The bottom center of a box approximates the foot point. The top center is used as a head-position proxy for evaluation.
 
-## 2. 연속 사진 → 사람 위치 → 피처
+**Tracking.** Consecutive frames are matched by minimum pixel distance using linear assignment. Matches within 80 px keep an ID; matches within 40 px with confidence ≥0.25 are marked `ok`. Weaker matches and low-score detections are `uncertain`. This is short-range association, not a field-validated multi-object tracker. Motion pairs are excluded when they cross zones, have a gap over 2 s, contain uncertain detections, or imply speed over 4 virtual m/s.
 
-**현재 Detector:** [TorchVision Faster R-CNN MobileNetV3 320 FPN](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_mobilenet_v3_large_320_fpn.html)의 COCO pretrained Person Box. Box 하단 중앙을 발 위치의 1차 근사로 두고, 프레임 간 연결해 Track ID를 만든다. [실행 코드](../src/crowd_risk/torchvision_adapter.py)와 [프로젝트 README](../README.md)에 실행 방법이 있다. Mall의 정답은 **Head 점·인원 수**라서 Box Detector fine-tuning에는 사람 전체 Box를 일부 추가로 표시·검토해야 한다.
+**Virtual site.** `configs/mall_virtual_alley.json` defines three 4 m zones on an assumed 8° slope:
 
-**Mall 평가:** pretrained Detector는 미사용 400장(801~1200)에서 Count MAE **4.56명/사진**, Head 위치 Precision **51.0%**, Recall **47.3%**(20px 기준)였다. `confidence=0.1`로 실행했고 낮은 점수의 Box는 Tracking 품질을 `uncertain`으로 남긴다. 공식 정답은 **추론 후 평가에만** 사용했다. 비교용 [Pixel Baseline](../src/crowd_risk/pixel_baseline.py)은 같은 400장에서 Count MAE **2.85명/사진**, Head Precision **36.9%**, Recall **38.5%**였다. 두 모델 모두 위치·Tracking 개선이 필요하다. RTMDet [연결 코드](../src/crowd_risk/rtmdet_adapter.py)는 있으나 이 PC에서 실행하지 않았다.
+| Zone | Width | Surface area | Role |
+|---|---:|---:|---|
+| A · entrance | 3.0 m | 12.0 m² | Upstream flow |
+| B · bottleneck | 1.6 m | 6.4 m² | Width contraction |
+| C · exit | 2.5 m | 10.0 m² | Downstream expansion |
 
-**피처 계산:** 10초 Window, 5초마다 갱신. 아래 9개만 사용한다. Tracking이 불확실한 Window에는 `feature_quality=partial`을 함께 낸다.
+```mermaid
+flowchart LR
+  A["A · entrance<br/>3.0 m wide"] --> B["B · bottleneck<br/>1.6 m wide"] --> C["C · exit<br/>2.5 m wide"]
+```
 
-| 번호 | 피처 | 계산 |
+The along-slope coordinate `y` runs from 0 to 12 m. The conceptual height is `z = y × sin(8°)`; height is not a separate scored feature. For a 640 × 480 image, the demonstration transform is:
+
+```text
+q = 1 - v / 480
+y = 12q / [1 + 0.25(1 - q)]
+x = (u / 640 - 0.5) × zone_width(y)
+```
+
+The perspective strength 0.25 was chosen to distribute detections across all three virtual zones; it was **not measured from Mall or Hong Kong**. Every distance, speed, and density produced from this transform is in assumed virtual units. `geometry.py` validates non-overlapping rectangular zones and the declared areas; `demo_only` marks the synthetic mapping.
+
+## Step 2 — Nine features
+
+`features.py` calculates one row per zone and 10-second window, updated every 5 seconds. Snapshots supply counts and spacing; accepted track pairs supply motion. `feature_quality` records missing or unreliable inputs.
+
+| ID | Feature | Implemented calculation |
 |---:|---|---|
-| 7 | 총 인구 수 | 골목 전체 `N_total`, 구역별 `N_z` |
-| 8 | 단위 면적당 인구 밀도 | `N_z / 구역 면적` |
-| 9 | 국부 최대 밀도 | 구역 내 1㎡ Cell의 최대 인원 |
-| 10 | 인구 밀도 변화율 | 10초 전후 밀도 차이 ÷ 10초 |
-| 13 | 평균 보행 속도 | 구역 내 Track별 속도 평균 |
-| 18 | 고밀도 지속 시간 | 예시 `ρ_high` 이상이 연속된 시간 |
-| 15 | 이동 방향 분포 | 상행·하행·가로 이동 비율 |
-| 19 | 군중 간 거리 | 개인별 최근접 거리의 하위 10% 값 |
-| 14 | 보행 속도 편차 | Track별 속도의 표준편차 |
+| 7 | Total people | Count in the full mapped alley; zone count is also retained |
+| 8 | Area density | Zone count ÷ zone area |
+| 9 | Local peak density | Maximum people in any 1 m × 1 m square fully inside the zone |
+| 10 | Density change rate | Current minus approximately 10-second-earlier zone density, divided by elapsed time |
+| 13 | Mean walking speed | Mean of accepted per-track speeds in the zone |
+| 18 | High-density duration | Continuous time with local peak density at or above configured `rho_high` |
+| 15 | Direction distribution | Shares of up, down, and cross movement among tracks with sufficient motion |
+| 19 | Crowd spacing | 10th percentile of each person's nearest-neighbor distance in the current zone snapshot |
+| 14 | Speed variation | Population standard deviation of per-track speeds |
 
-Mall의 Head 정답으로 위치를 임시 연결하는 경로는 **계산 확인용**이다. 사진 픽셀에서 사람을 찾는 모델 성능으로 해석하지 않는다. CSRNet은 Count·밀도 비교에는 쓸 수 있지만 개인 속도·방향·거리를 만들지 못한다.
+The saved run uses `rho_high = 3.0` in virtual people/m². It is a feature setting, **not an established safety limit**. No tracks means speed and direction can be missing. A short nearest-neighbor distance can reflect mapping or detection error, so the quality panel must accompany the number.
 
-## 3. 피처 결합 → Label 없는 상대 등급
+## Step 3 — Unlabeled reference and relative grade
 
-**방법:** 첫 구간에서 **A/B/C별로** 피처의 `p20·p80·p95`를 구해 **Label 없는 기준 분포**를 만든다. 각 구역에 기준 Window 39개가 있다. 이후 밀도 하나로 등급을 정하지 않고 아래 조건의 결합을 본다. [HSE](https://www.hse.gov.uk/Event-Safety/crowd-management-monitoring.htm)는 전체 인원, 국부 밀집, 이동 흐름, 병목 등을 함께 관찰하도록 안내한다. 이 자료는 **피처 선택 근거**이며 `p80·p95`가 안전 기준이라는 뜻은 아니다.
+`risk_proxy.py` fits separate `p20`, `p80`, and `p95` values for A, B, and C from the early windows. In the saved run the reference ends at 202.5 s and contains 39 windows per zone. It checks that feature definitions match and requires enough valid values before scoring.
 
-| research_grade | 프로토타입 규칙의 요지 |
+The rule combines signals rather than adding feature values:
+
+| Signal | Condition |
+|---|---|
+| Crowded | Density ≥ zone p80 **and** (local peak ≥ p80 **or** total count ≥ p80) |
+| Severe local crowding | Density ≥ p95 **and** local peak ≥ p95 |
+| Buildup | Positive density change ≥ p80 |
+| Slow / close / sustained | Speed ≤ p20 / spacing ≤ p20 / positive duration ≥ p80 |
+| Counterflow | Opposing share ≥0.20 and > zone p95, only when that p95 is below 0.50 |
+| Uneven speed | Speed variation ≥ p80 |
+| Bottleneck | Upstream width ÷ current width ≥1.2 |
+
+A disturbance is one of buildup, slow, close, sustained, counterflow, or uneven speed. Grades are assigned by these implemented conditions:
+
+| Grade | Rule |
 |---:|---|
-| 0 | 기준 분포에 비해 뚜렷한 밀집·축적 신호가 없음 |
-| 1 | 밀집 또는 국부 밀집과 인원 증가가 관찰됨 |
-| 2 | 밀집에 **속도 저하·짧은 거리·증가·지속·역방향 이동·속도 편차** 중 2개 이상이 겹치고 병목이 있음. 병목이 없으면 교란 신호 3개 이상이 필요. 또는 심한 국부 밀집이 병목에 있음 |
-| 3 | 심한 국부 밀집이 **병목에서 지속**되고, 속도·거리·증가·역방향 이동 중 여러 신호가 함께 나타남 |
+| 0 | No higher-grade rule is met |
+| 1 | Crowded, or buildup together with a high local peak |
+| 2 | Crowded + at least two disturbances + bottleneck; without a bottleneck, at least three disturbances; **or** severe local crowding in a bottleneck |
+| 3 | Severe local crowding + bottleneck + sustained density + at least two of slow, close, buildup, counterflow, uneven speed |
+| `null` | Required feature missing, unmatched feature definition, or inadequate zone reference |
 
-- **출력:** 구역·시각, 9개 피처, 성립한 **동적 신호**, **고정 지형 조건**, 단계별 규칙 충족 여부, `research_grade`, Tracking 품질. 결측 피처가 있으면 등급은 `null`. 모든 구역에 동일한 경사는 등급 상향에 사용하지 않는다. 역방향 비율은 구역 기준 `p95` 초과일 때만 켜며, B/C처럼 `p95=50%` 상한이면 구분력이 없어 제외한다.
-- **해석:** 이는 **비지도 기준 분포 + 설명 가능한 규칙**으로 만든 상대 혼잡 신호다. 정상 분포에서 드문 상황이 실제 사고 위험이라는 증거는 아니다. 현재 pretrained Detector의 [결과 요약](../reports/torchvision_summary.json)은 0:152, 1:33, 2:20, 3:2, 미산출:27 Window다. **모든 Window의 Tracking 품질은 `partial`**이므로 결과는 시연용이다. 구역 경계를 넘는 Track 한 쌍은 구역 내부 속도 계산에서 제외한다.
-- 실제 현장 위험등급으로 사용하려면 영상·사고/근접사고·현장 개입 기록과 담당자 판정으로 검증해야 한다. 그때 Label이 쌓이면 기존 XGBoost Ordinal Classifier를 비교 모델로 학습할 수 있다.
+The highest satisfied rule wins. Slope is retained as context but does not increase the grade because all three virtual zones have the same slope. A zone whose counterflow reference is already at the possible 50% ceiling cannot use that signal. The output includes active signals, geometry context, rule checks, `feature_quality`, and `operational_valid = false`.
 
-## 실행·교체 순서
+**Why these choices:** A person detector provides positions needed for speed, direction, and spacing; a density-only model cannot provide those individual tracks. Zone-specific references reflect different widths and baseline flows. Explicit rules remain inspectable while incident labels are unavailable. The [HSE crowd-monitoring guidance](https://www.hse.gov.uk/Event-Safety/crowd-management-monitoring.htm) supports observing overall counts, local concentration, flow, and bottlenecks together; it does **not** validate these quantiles or grade boundaries as safety limits.
 
-**결과 확인 UI:** [오프라인 대시보드](../dashboard/mall_replay.html)는 A/B/C 상태 카드와 클릭 가능한 등급 타임라인을 먼저 보여준다. 선택한 시점에서 사진의 **가상** 구역 경계·Person Box, 지도 1㎡ 밀도·방향, 단계별 등급 규칙, 9개 피처의 **해당 구역 p20/p80/p95**, 결측·검출 성능·이상 징후를 연결한다. 저장된 결과를 재생하며 새 추론은 하지 않는다. [수정 전후 진단](dashboard_audit.md)과 [README](../README.md)에 근거와 생성 방법이 있다.
+## Evidence and next validation
 
-1. 현재: [프로젝트 README](../README.md)의 pretrained TorchVision Detector → 가상 매핑 → 9개 피처 → 구역별 `proxy-fit`/`proxy-score` 실행. 400장 기준 피처 Window 234개 중 27개는 등급 미산출.
-2. Detector 개선: Mall/홍콩 사진의 누락·오검출 Box를 표시해 fine-tuning. 필요하면 RTMDet-tiny도 같은 Count·Head 기준으로 비교.
-3. 홍콩 현장: 가상 원근·경사·시간 가정을 실측/Calibration으로 교체하고 STEP 1을 다시 검증.
-4. 위험 검증: `research_grade`와 현장 판정을 비교해 오경보·놓친 사례를 확인한 뒤 등급 기준을 조정.
+The saved TorchVision run covers Mall frames 801–1200: count MAE **4.56 people/frame**, head-position precision/recall **51.0% / 47.3% at 20 px**, and **234** zone windows. All 234 have `partial` tracking quality. Grade counts are 0:152, 1:33, 2:20, 3:2, `null`:27. See [run summary](../reports/torchvision_summary.json) and [dashboard audit](dashboard_audit.md). These are detector and prototype results, not measured safety performance.
+
+The [dashboard source](../dashboard/index.html) replays saved outputs and shows zone/time changes, evidence, and quality. The generated Mall HTML and photos stay local; the [README](../README.md) gives the reproduction commands.
+
+For a Hong Kong field trial: measure the site's width and slope; capture multiple views; calibrate each camera to ground points; record real timestamps; evaluate detection and tracking on site images; collect incident, near-miss, and expert-review labels; then test calibration, false alarms, and missed events. `stage2.py` contains an optional supervised comparison path for when labels exist. It is **not** the current grading model.
+
+---
+
+# 한국어 번역 — 군중 신호 모델 아키텍처
+
+**현재 구조:** Mall 연속 사진 → pretrained Person Detector → 프레임 간 Track → 가상 지면 좌표 → 9개 군중 피처 → 구역별 Label 없는 기준 분포 → 명시적 결합 규칙 → `research_grade` 0–3 또는 `null`.
+
+> 출력은 **상대적인 연구용 신호**다. 부상 확률, 사고 예측, 현장 안전 기준이 아니다. Mall 카메라 지형, 경사, 1초 프레임 간격은 프로토타입 가정이다.
+
+## 전체 구조도
+
+```mermaid
+flowchart TB
+  F["Mall 연속 사진<br/>801–1200번; 1초 간격 가정"] --> D["STEP 1 · 사람 검출<br/>TorchVision COCO Faster R-CNN"]
+  D --> B["Person Box + confidence"]
+  B --> T["프레임 간 연결<br/>Track ID + 품질"]
+  G["가상 골목 A → B → C<br/>폭·경사·면적"] --> M["가상 카메라-지면 매핑<br/>(u,v) → (x,y,구역)"]
+  T --> M
+  M --> X["STEP 2 · 10초 Window / 5초 갱신<br/>9개 피처 + 품질"]
+  X --> R["구역별 Label 없는 기준 분포<br/>p20 / p80 / p95"]
+  X --> S["STEP 3 · 피처 결합 규칙"]
+  R --> S
+  G --> S
+  S --> O["상대 등급 0–3 또는 null<br/>신호 + 규칙 충족 + 품질"]
+  O --> U["저장 결과 재생 대시보드"]
+  B --> E["인원·Head 위치 평가"]
+  GT["Mall 인원·Head 정답"] --> E
+```
+
+정답 Label은 **평가에만** 들어간다. 현재 추론의 사람 위치, 기준 분포 적합, 등급 규칙 학습에 사용하지 않는다.
+
+## STEP 1 — 검출·추적·가상 지형
+
+**Person Detector:** `torchvision_adapter.py`가 로컬의 COCO pretrained Faster R-CNN MobileNetV3 320 FPN 가중치를 읽는다. 저장된 Mall 실험에서는 confidence 0.1 이상인 Person Box를 남긴다. Box 하단 중앙은 발 위치 근사, 상단 중앙은 평가용 Head 위치 근사다.
+
+**Tracking:** 연속 프레임의 위치를 pixel 거리 기반 선형 할당으로 연결한다. 80px 이내면 Track ID를 유지하고, 40px 이내·confidence 0.25 이상이면 `ok`, 그 외 약한 연결은 `uncertain`으로 표시한다. 이는 짧은 구간의 연결이며 현장 검증된 추적 모델이 아니다. 구역 경계 통과, 2초 초과 간격, 불확실한 검출, 가상 속도 4m/s 초과의 이동 쌍은 속도 계산에서 제외한다.
+
+**가상 골목:** `configs/mall_virtual_alley.json`은 8° 경사 위에 길이 4m인 세 구역을 정의한다.
+
+| 구역 | 폭 | 경사면 면적 | 역할 |
+|---|---:|---:|---|
+| A · 입구 | 3.0m | 12.0m² | 상류 유입 |
+| B · 병목 | 1.6m | 6.4m² | 폭 감소 |
+| C · 출구 | 2.5m | 10.0m² | 하류 확장 |
+
+```mermaid
+flowchart LR
+  A["A · 입구<br/>폭 3.0m"] --> B["B · 병목<br/>폭 1.6m"] --> C["C · 출구<br/>폭 2.5m"]
+```
+
+경사면 좌표 `y`는 0–12m다. 개념상 높이는 `z = y × sin(8°)`지만, 높이를 별도 등급 피처로 쓰지 않는다. 640×480 사진의 데모 변환식은 다음과 같다.
+
+```text
+q = 1 - v / 480
+y = 12q / [1 + 0.25(1 - q)]
+x = (u / 640 - 0.5) × zone_width(y)
+```
+
+원근 강도 0.25는 검출 인원을 세 가상 구역에 나누기 위해 정했다. **Mall이나 홍콩에서 측정한 값이 아니다.** 이 좌표에서 계산한 거리·속도·밀도는 모두 가상 단위다. `geometry.py`는 구역의 겹침과 면적을 검사하고, `demo_only`로 합성 매핑을 표시한다.
+
+## STEP 2 — 9개 피처
+
+`features.py`는 구역별 10초 Window를 5초마다 갱신한다. 한 시점의 위치에서 인원·거리, 유효한 Track 쌍에서 이동 정보를 만든다. `feature_quality`에 결측과 불확실성을 기록한다.
+
+| 번호 | 피처 | 구현된 계산 |
+|---:|---|---|
+| 7 | 총 인구 수 | 가상 골목 전체 인원; 구역별 인원도 보관 |
+| 8 | 면적당 밀도 | 구역 인원 ÷ 구역 면적 |
+| 9 | 국부 최대 밀도 | 구역 안에 완전히 들어가는 1m×1m 정사각형의 최대 인원 |
+| 10 | 밀도 변화율 | 현재 밀도와 약 10초 전 밀도의 차이 ÷ 실제 경과 시간 |
+| 13 | 평균 보행 속도 | 구역 내 유효한 Track별 속도의 평균 |
+| 18 | 고밀도 지속 시간 | 국부 최대 밀도가 설정값 `rho_high` 이상인 연속 시간 |
+| 15 | 이동 방향 분포 | 충분히 움직인 Track의 상행·하행·가로 이동 비율 |
+| 19 | 군중 간 거리 | 현재 구역에서 개인별 최근접 거리의 하위 10% |
+| 14 | 속도 편차 | Track별 속도의 모표준편차 |
+
+저장된 실험의 `rho_high = 3.0`은 가상 명/㎡ 기준의 **피처 설정값**이며 검증된 안전 한계가 아니다. Track이 없으면 속도·방향은 결측일 수 있다. 짧은 최근접 거리는 매핑 또는 검출 오류일 수도 있어 품질 정보와 함께 봐야 한다.
+
+## STEP 3 — Label 없는 기준 분포와 상대 등급
+
+`risk_proxy.py`는 초기 Window에서 A/B/C 각각의 `p20`, `p80`, `p95`를 적합한다. 저장된 실험은 202.5초까지를 기준 구간으로 사용했고 구역당 39개 Window가 있다. 피처 정의 일치를 검사하고 유효값이 부족하면 등급을 내지 않는다.
+
+피처값을 단순 합산하지 않고 아래 신호를 결합한다.
+
+| 신호 | 조건 |
+|---|---|
+| 밀집 | 밀도 ≥ 구역 p80 **그리고** (국부 최대 ≥ p80 **또는** 총인원 ≥ p80) |
+| 심한 국부 밀집 | 밀도 ≥ p95 **그리고** 국부 최대 ≥ p95 |
+| 축적 | 밀도 변화율 >0 이면서 ≥ p80 |
+| 느린 흐름 / 짧은 거리 / 지속 | 속도 ≤ p20 / 최근접 거리 ≤ p20 / 양의 지속 시간 ≥ p80 |
+| 역방향 흐름 | 역방향 비율 ≥0.20, 구역 p95 초과, 그 p95가 0.50 미만일 때만 |
+| 속도 불균일 | 속도 편차 ≥ p80 |
+| 병목 | 상류 폭 ÷ 현재 폭 ≥1.2 |
+
+교란 신호는 축적, 느린 흐름, 짧은 거리, 지속, 역방향 흐름, 속도 불균일 중 하나다. 실제 구현 규칙은 다음과 같다.
+
+| 등급 | 조건 |
+|---:|---|
+| 0 | 상위 등급 조건이 성립하지 않음 |
+| 1 | 밀집, 또는 축적과 높은 국부 최대 밀도가 함께 발생 |
+| 2 | 밀집 + 교란 2개 이상 + 병목; 병목이 없으면 교란 3개 이상. **또는** 병목에서 심한 국부 밀집 |
+| 3 | 심한 국부 밀집 + 병목 + 지속 + 느린 흐름·짧은 거리·축적·역방향 흐름·속도 불균일 중 2개 이상 |
+| `null` | 필수 피처 결측, 피처 정의 불일치, 구역 기준값 부족 |
+
+충족한 조건 중 가장 높은 등급을 낸다. 경사는 세 구역이 동일하므로 설명 정보로 남기되 등급을 높이지 않는다. 역방향 비율의 구역 p95가 가능한 상한 50%이면 이 신호를 쓰지 않는다. 출력에는 감지 신호, 지형 정보, 규칙별 충족 여부, `feature_quality`, `operational_valid = false`가 포함된다.
+
+**선택 근거:** 사람별 위치가 있어야 속도·방향·거리 계산이 가능하므로 Person Detector를 쓴다. Density-only 모델은 개인 Track을 만들지 못한다. 구역별 기준 분포는 폭과 기본 흐름 차이를 반영한다. 사고 Label이 없는 현재 단계에서는 명시적인 규칙이 판단 근거를 추적하기 쉽다. [HSE 군중 모니터링 안내](https://www.hse.gov.uk/Event-Safety/crowd-management-monitoring.htm)는 전체 인원, 국부 집중, 흐름, 병목을 함께 보도록 권고한다. **이 문서가 여기의 분위수나 등급 경계를 안전 기준으로 검증한 것은 아니다.**
+
+## 평가 결과와 현장 적용 조건
+
+저장된 TorchVision 결과는 Mall 801–1200번 400장이다. Count MAE **4.56명/장**, Head 위치 Precision/Recall **20px 기준 51.0%/47.3%**, 구역별 Window **234개**다. 234개 모두 Tracking 품질이 `partial`이다. 등급 분포는 0:152, 1:33, 2:20, 3:2, `null`:27이다. [실행 요약](../reports/torchvision_summary.json)과 [대시보드 진단](dashboard_audit.md)을 참고한다. 이는 Detector와 프로토타입 결과이지 실제 안전 성능이 아니다.
+
+[대시보드 소스](../dashboard/index.html)는 저장된 결과의 구역·시간 변화, 근거, 품질을 재생한다. Mall 재생 HTML과 사진은 로컬에만 두며, 재현 명령은 [README](../README.md)에 있다.
+
+홍콩 현장에서는 실측 폭·경사, 다방향 촬영, 지면 기준점에 따른 카메라 Calibration, 실제 시간 간격을 확보해야 한다. 현장 사진에서 검출·Tracking을 다시 평가하고 사고·근접사고·전문가 판정 Label을 수집해 오경보와 놓친 사례를 검증해야 한다. `stage2.py`의 지도학습 모델은 Label이 있을 때 비교 가능한 선택 경로이며 **현재 등급 모델은 아니다**.
