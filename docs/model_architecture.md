@@ -75,6 +75,8 @@ The saved run uses `rho_high = 3.0` in virtual people/m². It is a feature setti
 
 ## Step 3 — Unlabeled reference and relative grade
 
+> **The default is now v3** (absolute density base + flow signals): see [risk_grade_v3.md](risk_grade_v3.md). This section describes v2, still available with `proxy-score --rules v2`. The saved counts below are v2 results.
+
 `risk_proxy.py` fits separate `p20`, `p80`, and `p95` values for A, B, and C from the early windows. In the saved run the reference ends at 202.5 s and contains 39 windows per zone. It checks that feature definitions match and requires enough valid values before scoring.
 
 The rule combines signals rather than adding feature values:
@@ -189,6 +191,8 @@ x = (u / 640 - 0.5) × zone_width(y)
 저장된 실험의 `rho_high = 3.0`은 가상 명/㎡ 기준의 **피처 설정값**이며 검증된 안전 한계가 아니다. Track이 없으면 속도·방향은 결측일 수 있다. 짧은 최근접 거리는 매핑 또는 검출 오류일 수도 있어 품질 정보와 함께 봐야 한다.
 
 ## STEP 3 — Label 없는 기준 분포와 상대 등급
+
+> **현재 기본값은 v3**(절대 밀도 기본 등급 + 흐름 신호)이며 [risk_grade_v3.md](risk_grade_v3.md)에 설명했다. 이 절은 v2 설명이고 `proxy-score --rules v2`로 계속 쓸 수 있다. 아래 저장된 등급 분포도 v2 결과다.
 
 `risk_proxy.py`는 초기 Window에서 A/B/C 각각의 `p20`, `p80`, `p95`를 적합한다. 저장된 실험은 202.5초까지를 기준 구간으로 사용했고 구역당 39개 Window가 있다. 피처 정의 일치를 검사하고 유효값이 부족하면 등급을 내지 않는다.
 

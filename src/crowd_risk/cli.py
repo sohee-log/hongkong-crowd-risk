@@ -68,6 +68,8 @@ def main() -> None:
     proxy_score.add_argument("--features", nargs="+", required=True)
     proxy_score.add_argument("--reference", required=True)
     proxy_score.add_argument("--out", required=True)
+    proxy_score.add_argument("--rules", choices=("v2", "v3"), default="v3")
+    proxy_score.add_argument("--policy", help="Grade policy JSON (default: configs/grade_policy.json)")
     pixel_train = commands.add_parser("pixel-train", help="Train raw-pixel Mall head/count baseline")
     pixel_train.add_argument("--data", default="../원본데이터/Mall_Dataset/mall_dataset")
     pixel_train.add_argument("--gray", default="outputs/mall_gray")
@@ -152,7 +154,7 @@ def main() -> None:
         result = fit_reference(args.features, args.out, args.reference_end_s)
     elif args.command == "proxy-score":
         from .risk_proxy import score
-        result = score(args.features, args.reference, args.out)
+        result = score(args.features, args.reference, args.out, args.rules, args.policy)
     elif args.command == "pixel-train":
         from .pixel_baseline import train_pixel
         result = train_pixel(args.data, args.gray, args.out)

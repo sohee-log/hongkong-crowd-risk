@@ -45,7 +45,7 @@ if (tv / "research_grades.jsonl").is_file():
                                                          for r in grades)),
                   "reference_end_s": reference["reference_end_s"],
                   "reference_windows_by_zone": reference["reference_windows_by_zone"],
-                  "rule_version": reference["rule_version"],
+                  "rule_version": grades[0].get("rule_version", reference["rule_version"]),
                   "operational_valid": False}
     (REPORTS / "torchvision_summary.json").write_text(json.dumps(tv_summary, ensure_ascii=False, indent=2), encoding="utf-8")
     (REPORTS / "dashboard_audit_after.json").write_text(json.dumps(current_audit, ensure_ascii=False, indent=2), encoding="utf-8")

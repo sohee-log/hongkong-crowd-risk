@@ -28,6 +28,8 @@ flowchart LR
 
 The [model architecture](docs/model_architecture.md) explains every stage, the exact grade rules, the virtual geometry, and why the current design uses a detector and explicit rules. The current grade is an **unlabeled reference plus rules**; the optional supervised `stage2.py` path has not been trained on field risk labels.
 
+**Grading default: v3.** `proxy-score` now uses absolute density plus flow signals ([details](docs/risk_grade_v3.md)). Add `--rules v2` to reproduce the grade counts saved in this README.
+
 ## Reproduce the 400-frame Mall experiment
 
 1. Get the [Mall Dataset from its authors](https://staff.ie.cuhk.edu.hk/~ccloy/downloads_mall_dataset.html). Place its `frames/` directory at `../원본데이터/Mall_Dataset/mall_dataset/frames` relative to this repository. The dashboard exporter currently uses that path and `outputs/mall_torchvision_conf01/`.
@@ -118,6 +120,8 @@ flowchart LR
 ```
 
 [모델 아키텍처](docs/model_architecture.md)에 각 단계, 정확한 등급 조건, 가상 지형과 설계 근거를 정리했다. 현재 등급은 **Label 없는 기준 분포와 규칙**으로 만든다. `stage2.py`의 지도학습 경로는 현장 위험 Label로 아직 학습하지 않았다.
+
+**등급 기본값은 v3다.** `proxy-score`는 이제 절대 밀도와 흐름 신호를 함께 쓴다([설명](docs/risk_grade_v3.md)). 이 README에 저장된 등급 수를 재현하려면 `--rules v2`를 붙인다.
 
 ## Mall 400장 실험 재현
 
