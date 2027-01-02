@@ -20,10 +20,10 @@ const signalNames = {
   speed_dispersion: "속도 편차 증가", bottleneck: "병목 구역", slope_present: "경사 구역",
 };
 const gradeText = {
-  0: ["0 · 낮음", "기준 구간 대비 복합 신호 약함"],
-  1: ["1 · 관찰", "밀집 또는 인원 증가 감지"],
-  2: ["2 · 주의", "밀집과 흐름 변화 동시 감지"],
-  3: ["3 · 높음", "병목과 지속 밀집 동시 감지"],
+  0: ["0 · 낮음", "밀도 기준 미만"],
+  1: ["1 · 관찰", "3명/㎡ 이상, 또는 2명/㎡ 이상에서 신호 겹침"],
+  2: ["2 · 주의", "4명/㎡ 이상, 또는 3명/㎡ 이상에서 신호 겹침"],
+  3: ["3 · 높음", "5명/㎡ 이상, 또는 4명/㎡ 이상에서 신호 겹침"],
 };
 const state = { data: null, byZone: {}, offset: 0, zone: "B_NARROW", metric: "density_m2", timer: null };
 
@@ -231,9 +231,9 @@ function renderSignal(current) {
   ladder.replaceChildren();
   const checks = w?.rule_checks || {};
   const ruleRows = [
-    ["grade_1", "1단계 · 밀집/축적", c => `밀집 ${c.crowded ? "✓" : "✗"} · 국부+증가 ${c.local_plus_rising ? "✓" : "✗"}`],
-    ["grade_2", "2단계 · 복합 변화", c => `교란 ${c.disturbance_count}/2 · 병목 ${c.bottleneck ? "✓" : "✗"} · 심한 밀집 ${c.severe ? "✓" : "✗"}`],
-    ["grade_3", "3단계 · 지속 병목", c => `심한 밀집 ${c.severe ? "✓" : "✗"} · 병목 ${c.bottleneck ? "✓" : "✗"} · 지속 ${c.sustained ? "✓" : "✗"} · 추가 ${c.additional_count}/2`],
+    ["grade_1", "1단계 · 주의 밀도", c => `밀집 ${c.crowded ? "✓" : "✗"} · 국부+증가 ${c.local_plus_rising ? "✓" : "✗"}`],
+    ["grade_2", "2단계 · 경계 밀도", c => `교란 ${c.disturbance_count}/2 · 병목 ${c.bottleneck ? "✓" : "✗"} · 심한 밀집 ${c.severe ? "✓" : "✗"}`],
+    ["grade_3", "3단계 · 위험 밀도", c => `심한 밀집 ${c.severe ? "✓" : "✗"} · 병목 ${c.bottleneck ? "✓" : "✗"} · 지속 ${c.sustained ? "✓" : "✗"} · 추가 ${c.additional_count}/2`],
   ];
   for (const [key, title, detail] of ruleRows) {
     const check = checks[key];
@@ -243,7 +243,7 @@ function renderSignal(current) {
     const name = document.createElement("strong"); name.textContent = title;
     const description = document.createElement("div");
     description.className = "rule-detail";
-    description.textContent = check ? detail(check) : "필수 지표 부족";
+    description.textContent = check ? (check.detail ?? detail(check)) : "필수 지표 부족";
     const tick = document.createElement("span"); tick.className = "rule-check";
     tick.textContent = check ? (check.met ? "✓ 충족" : "✗ 미충족") : "—";
     content.append(name, description); row.append(content, tick); ladder.append(row);

@@ -164,13 +164,21 @@ def _evaluate(row: dict, model: dict) -> dict:
 
 
 def score(feature_files: list[str | Path], reference_path: str | Path,
-          output: str | Path) -> dict:
+          output: str | Path, rules: str = "v3",
+          policy_path: str | Path | None = None) -> dict:
     model = json.loads(Path(reference_path).read_text(encoding="utf-8"))
     if model.get("status") != "unlabelled_relative_research_proxy":
         raise ValueError("Invalid reference model")
-    rows = [_evaluate(r, model) for path in feature_files for r in read_jsonl(path)]
+    features = [r for path in feature_files for r in read_jsonl(path)]
+    if rules == "v3":
+        from .risk_grade import evaluate_rows, load_policy
+        rows = evaluate_rows(features, model, load_policy(policy_path))
+    elif rules == "v2":
+        rows = [_evaluate(r, model) for r in features]
+    else:
+        raise ValueError("rules must be v2 or v3")
     write_jsonl(output, rows)
     counts = {str(i): sum(r["research_grade"] == i for r in rows) for i in range(4)}
-    return {"output": str(output), "research_grade_counts": counts,
+    return {"output": str(output), "rules": rules, "research_grade_counts": counts,
             "ungraded": sum(r["research_grade"] is None for r in rows),
             "status": model["status"], "operational_valid": False}

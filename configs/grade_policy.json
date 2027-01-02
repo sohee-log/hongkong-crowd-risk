@@ -1,0 +1,18 @@
+{
+  "policy_id": "kr_outdoor_density_2024",
+  "grade_density_m2": [3.0, 4.0, 5.0],
+  "signal_gate_density_m2": 2.0,
+  "signals_needed_bottleneck": 2,
+  "signals_needed_open": 3,
+  "sustained_windows": 3,
+  "local_danger_density_m2": 5.0,
+  "sources": [
+    "행정안전부, 다중운집인파사고 안전관리 가이드라인(2024.9) 1쪽·15쪽: 실외 여유 2인/㎡, 주의 3~4인/㎡, 위험 5인/㎡",
+    "서울시 인파밀집 대응훈련(2023.10.25): 주의 3명/㎡, 경계 4명/㎡, 심각 5명/㎡"
+  ],
+  "team_choices_without_source": [
+    "signals_needed_bottleneck", "signals_needed_open", "sustained_windows",
+    "local_danger_density_m2를 최소 2등급에 연결한 것"
+  ],
+  "operational_valid": false
+}
